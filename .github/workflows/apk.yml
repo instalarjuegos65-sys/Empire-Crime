@@ -19,7 +19,8 @@ jobs:
       - run: mkdir -p www && cp index.html www/
       - run: '[ -f capacitor.config.json ] || npx cap init "Empire-Crime" com.Empire-Crime.game --web-dir www'
       - run: npx cap add android && npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cd android && chmod +x gradlew
+          ./gradlew assembleDebug > log.txt 2>&1 || { grep -A20 "went wrong" log.txt; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: Empire-Crime-apk
