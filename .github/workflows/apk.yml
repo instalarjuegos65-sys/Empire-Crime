@@ -1,8 +1,5 @@
-name: Crear APK
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+name: APK Empire Crime
+on: [push, workflow_dispatch]
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,11 +14,19 @@ jobs:
           java-version: 17
       - run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
       - run: mkdir -p www && cp index.html www/
-      - run: '[ -f capacitor.config.json ] || npx cap init "Empire-Crime" com.Empire-Crime.game --web-dir www'
-      - run: npx cap add android && npx cap sync android
+      - run: echo '{"appId":"com.empirecrime.game","appName":"Empire Crime","webDir":"www"}' > capacitor.config.json
+      - run: rm -rf android && npx cap add android
+      - run: |
+          mkdir -p assets
+          cp icon.png assets/icon-only.png
+          cp icon.png assets/icon-foreground.png
+          cp icon.png assets/icon-background.png
+          npm install -D @capacitor/assets@3
+          npx capacitor-assets generate --android
+      - run: |
           cd android && chmod +x gradlew
           ./gradlew assembleDebug > log.txt 2>&1 || { grep -A20 "went wrong" log.txt; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: Empire-Crime-apk
-          path: android/app/build/outputs/apk/debug/Empire-Crime.apk
+          name: empire-crime-apk
+          path: android/app/build/outputs/apk/debug/Empire-Crime
