@@ -16,7 +16,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install
-      - run: mkdir -p www && cp index.html icon-512.png www/
+      - run: mkdir -p www && cp index.html www/
       - run: npx cap add android && npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
