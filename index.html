@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liberty Streets – Nueva York</title>
+<style>
+body{margin:0;overflow:hidden;background:#101014;font-family:Georgia,serif;color:#f2e8d0}
+#load{position:fixed;inset:0;background:radial-gradient(#2a2118,#0c0b0d);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;transition:opacity .7s}
+h1{font-size:46px;margin:0 0 4px;letter-spacing:3px;color:#f0b43c;text-shadow:3px 3px #6b1d1d}
+#chars{display:flex;gap:34px;margin:38px 0 26px}.c{text-align:center;font-size:13px;width:120px}
+.c i{display:block;position:relative;width:46px;height:84px;margin:30px auto 8px;background:var(--c);border-radius:5px;box-shadow:0 56px 0 -20px #222}
+.c i::before{content:"";position:absolute;left:10px;top:-24px;width:26px;height:26px;background:#d9a77e;border-radius:4px}
+.c b{display:block;color:#f0b43c}
+#barw{width:300px;height:8px;background:#333}#fill{height:100%;width:0;background:#f0b43c;animation:f 3s linear forwards}@keyframes f{to{width:100%}}
+#go{margin-top:14px;font-size:14px;opacity:0}
+#hud{position:fixed;top:10px;left:12px;font:14px/1.5 system-ui;text-shadow:1px 1px #000;white-space:pre}
+#msg{position:fixed;bottom:60px;width:100%;text-align:center;font:18px system-ui;text-shadow:1px 1px #000}
+#help{position:fixed;bottom:8px;left:12px;font:12px system-ui;opacity:.75}
+</style></head><body>
+<div id="load"><h1>LIBERTY STREETS</h1><div>Nueva York, 1992</div>
+<div id="chars">
+<div class="c" style="--c:#2f5fd0"><i></i><b>Tony “Brooklyn” Russo</b>Conductor y estratega</div>
+<div class="c" style="--c:#2e9b57"><i></i><b>Dre “Harlem” Carter</b>Mejor piloto, rápido en autos</div>
+<div class="c" style="--c:#c0283c"><i></i><b>Mei “La Aguja” Chen</b>Veloz, golpea fuerte</div></div>
+<div id="barw"><div id="fill"></div></div><div id="go">Haz clic o pulsa Enter para jugar</div></div>
+<div id="hud"></div><div id="msg"></div>
+<div id="help">WASD mover · Flechas/Z/X cámara · Clic disparar · F golpear · R arma · E auto/banco · 1-2-3 personaje · Espacio freno</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=Math.random,keys={},wr=a=>Math.atan2(Math.sin(a),Math.cos(a)),$=id=>document.getElementById(id);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x87a7c8);sc.fog=new THREE.Fog(0x87a7c8,60,260);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,400),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+sc.add(new THREE.HemisphereLight(0xffffff,0x444455,1));const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(50,100,30);sc.add(sun);
+const mb=(g,w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);g.add(m);return m};
+const B=[],hit=(x,z,r)=>B.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r);
+const bld=(x,z,w,d,h,c)=>{mb(sc,w,h,d,c,x,h/2,z);B.push([x-w/2,x+w/2,z-d/2,z+d/2])};
+const person=c=>{const g=new THREE.Group;mb(g,.5,.7,.3,0x222233,0,.35,0);g.body=mb(g,.7,.8,.4,c,0,1.1,0);mb(g,.4,.4,.4,0xd9a77e,0,1.7,0);sc.add(g);return g};
+const mkcar=(c,roof)=>{const g=new THREE.Group;mb(g,2,.8,4.2,c,0,.7,0);mb(g,1.7,.7,2.2,roof||0x222a33,0,1.4,-.2);sc.add(g);return g};
+const heli=()=>{const g=new THREE.Group;mb(g,2.2,1.6,5,0x15151d,0,0,0);mb(g,.4,.4,3,0x15151d,0,.3,-3.5);g.rotor=mb(g,9,.1,.4,0x999999,0,1.1,0);sc.add(g);return g};
+const chars=[{n:'Tony “Brooklyn” Russo',col:0x2f5fd0,hp:100,mhp:100,spd:7,dmg:20,drv:1},{n:'Dre “Harlem” Carter',col:0x2e9b57,hp:100,mhp:100,spd:6.5,dmg:15,drv:1.35},{n:'Mei “La Aguja” Chen',col:0xc0283c,hp:80,mhp:80,spd:8.5,dmg:30,drv:1}];
+const W=[{n:'Puños',d:10,r:2.6,c:.45},{n:'Pistola',d:25,r:50,c:.4},{n:'Escopeta',d:55,r:22,c:.9},{n:'SMG',d:12,r:45,c:.1}];
+const MS=['Toma un coche y llévalo al garaje (marcador azul)','Roba el banco: mantén E en el marcador amarillo','Escapa de la policía: baja a 0 estrellas','Misión completa. ¡Explora Nueva York!'];
+const MT=[-130,26],BANK=[104,-32];
+let ci=0,money=0,stars=0,wi=1,mi=0,ev=0,robT=0,robCD=0,cy=0,last=0,myId=0,ready=false,mdown=0,pm,sendT=0;
+const p={x:0,z:-26,a:0,car:null,cd:0},cars=[],peds=[],cops=[],rem={};
+function msg(t){$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',2800)}
+function crime(n){if(n>stars){stars=n;ev=0;msg('★'.repeat(n)+' ¡La policía te busca!')}}
+function build(){
+ mb(sc,400,.2,400,0x333338,0,-.1,0);mb(sc,1400,.1,1400,0x2a5d8f,0,-.3,0);
+ const cols=[0x8a7f77,0x6b7a8c,0x9c6b4e,0x7d8a74,0x5b5b6e];
+ for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const x=i*52,z=j*52;
+  if(!i&&!j){mb(sc,40,.3,40,0x3b8a3b,0,.1,0);for(let t=0;t<12;t++){mb(sc,.6,3,.6,0x5a3b1e,x-16+R()*32,1.5,z-16+R()*32)}continue}
+  if(i==2&&j==-1){bld(x,z,34,34,14,0xe0b020);continue}
+  for(const[a,b]of[[-9,-9],[9,-9],[-9,9],[9,9]])bld(x+a,z+b,16,16,10+R()*R()*70,cols[R()*5|0])}
+ for(let i=0;i<10;i++){const k=(R()*8|0)-4,s=(k+.5)*52;cars.push({g:mkcar(R()*0xffffff),x:s+5,z:R()*300-150,a:0,v:0,ai:false})}
+ for(let i=0;i<24;i++){const k=(R()*8|0)-4,s=(k+.5)*52,d=R()<.5?1:-1,vert=R()<.5;
+  cars.push(vert?{g:mkcar(R()*0xffffff),x:s+(d>0?-3:3),z:R()*380-190,a:d>0?0:Math.PI,v:8,ai:true}:{g:mkcar(R()*0xffffff),x:R()*380-190,z:s+(d>0?3:-3),a:d>0?Math.PI/2:-Math.PI/2,v:8,ai:true})}
+ for(let i=0;i<30;i++)spawnPed();
+ for(const[m,c]of[[MT,0x2f7fff],[BANK,0xffd028]]){const k=new THREE.Mesh(new THREE.CylinderGeometry(4,4,40,16,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.35}));k.position.set(m[0],20,m[1]);sc.add(k)}
+ pm=person(chars[0].col);
+}
+function spawnPed(){const s=((R()*8|0)-4+.5)*52,v=R()<.5,x=v?s+(R()-.5)*10:R()*380-190,z=v?R()*380-190:s+(R()-.5)*10;peds.push({g:person(R()*0xffffff),x,z,a:R()*6.28,hp:30,t:0})}
+function spawnCop(t){const a=R()*6.28,d=65+R()*25,x=Math.max(-195,Math.min(195,p.x+Math.sin(a)*d)),z=Math.max(-195,Math.min(195,p.z+Math.cos(a)*d));if(t!=='h'&&hit(x,z,2))return;
+ cops.push({t,x,z,a:0,cop:1,cd:1,hp:t==='f'?60:t==='c'?120:200,g:t==='f'?person(0x1a2a66):t==='c'?mkcar(0x15151d,0xdddddd):heli()})}
+function dmgP(n){const c=chars[ci];c.hp-=n;if(c.hp<=0){c.hp=c.mhp;money=Math.max(0,money-200);stars=0;if(p.car){p.car=null;pm.visible=true}p.x=0;p.z=-26;msg('Te noquearon. Despiertas en el hospital (-$200)')}}
+function attack(w){const f=[Math.sin(p.a),Math.cos(p.a)];let best=null,bd=1e9;
+ for(const t of peds.concat(cops)){const dx=t.x-p.x,dz=t.z-p.z,d=Math.hypot(dx,dz);if(d<w.r&&d<bd&&(dx*f[0]+dz*f[1])/d>(w.r<5?.5:.93)){best=t;bd=d}}
+ if(best){best.hp-=w.d*chars[ci].dmg/20;crime(best.cop?3:w.r<5?1:2)}
+ if(w.r>5){const e=Math.min(w.r,best?bd:w.r),l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p.x,1.4,p.z),new THREE.Vector3(p.x+f[0]*e,1.4,p.z+f[1]*e)]),new THREE.LineBasicMaterial({color:0xffee88}));sc.add(l);setTimeout(()=>sc.remove(l),60)}}
+function inter(){
+ if(p.car){const k=p.car;p.x=k.x+Math.cos(k.a)*3;p.z=k.z-Math.sin(k.a)*3;if(hit(p.x,p.z,.5)){p.x=k.x;p.z=k.z}p.car=null;pm.visible=true;return}
+ if(Math.hypot(p.x-BANK[0],p.z-BANK[1])<9)return;
+ let b=null,bd=5;for(const k of cars){const d=Math.hypot(k.x-p.x,k.z-p.z);if(d<bd){b=k;bd=d}}
+ if(b){if(b.ai){b.ai=false;crime(1);msg('¡Robo de auto!')}p.car=b;b.v=0;pm.visible=false}}
+addEventListener('keydown',e=>{keys[e.code]=1;if(!ready){if(e.code==='Enter')start();return}
+ if(e.code.startsWith('Digit')&&chars[e.code[5]-1]){ci=e.code[5]-1;pm.body.material.color.setHex(chars[ci].col);msg(chars[ci].n)}
+ if(e.code==='KeyR')wi=wi%3+1;if(e.code==='KeyE')inter();if(e.code==='KeyF'&&p.cd<=0&&!p.car){attack(W[0]);p.cd=.45}});
+addEventListener('keyup',e=>keys[e.code]=0);addEventListener('mousedown',()=>{mdown=1;if(!ready)start()});addEventListener('mouseup',()=>mdown=0);
+function start(){if(!window.go)return;ready=true;$('load').style.opacity=0;setTimeout(()=>$('load').remove(),800)}
+function upd(dt){
+ const c=chars[ci];p.cd-=dt;robCD-=dt;
+ if(!p.car){
+  if(keys.ArrowLeft||keys.KeyZ)cy+=dt*2;if(keys.ArrowRight||keys.KeyX)cy-=dt*2;
+  const ix=(keys.KeyD?1:0)-(keys.KeyA?1:0),iz=(keys.KeyS?1:0)-(keys.KeyW?1:0);
+  if(ix||iz){const mx=ix*Math.cos(cy)+iz*Math.sin(cy),mz=-ix*Math.sin(cy)+iz*Math.cos(cy),l=Math.hypot(mx,mz),s=c.spd*(keys.ShiftLeft?1.6:1)*dt,nx=p.x+mx/l*s,nz=p.z+mz/l*s;
+   if(!hit(nx,p.z,.5))p.x=nx;if(!hit(p.x,nz,.5))p.z=nz;p.a=Math.atan2(mx,mz)}
+  pm.position.set(p.x,0,p.z);pm.rotation.y=p.a;
+ }else{const k=p.car;k.v+=((keys.KeyW?1:0)-(keys.KeyS?1:0))*20*c.drv*dt;k.v*=1-dt*.5;if(keys.Space)k.v*=1-dt*3;k.v=Math.max(-8,Math.min(26*c.drv,k.v));
+  k.a+=((keys.KeyA?1:0)-(keys.KeyD?1:0))*dt*1.8*Math.min(1,Math.abs(k.v)/6)*(k.v<0?-1:1);
+  const nx=k.x+Math.sin(k.a)*k.v*dt,nz=k.z+Math.cos(k.a)*k.v*dt;if(hit(nx,nz,2.2)){if(Math.abs(k.v)>12)dmgP(6);k.v*=-.3}else{k.x=nx;k.z=nz}
+  p.x=k.x;p.z=k.z;p.a=k.a;cy+=wr(k.a+Math.PI-cy)*dt*3}
+ if((mdown||keys.Enter)&&p.cd<=0&&!p.car){attack(W[wi]);p.cd=W[wi].c}
+ const dist=p.car?11:9;cam.position.set(p.x+Math.sin(cy)*dist,p.car?5:6,p.z+Math.cos(cy)*dist);cam.lookAt(p.x,1.5,p.z);
+ for(const k of cars){if(k.ai){k.x+=Math.sin(k.a)*k.v*dt;k.z+=Math.cos(k.a)*k.v*dt;if(Math.abs(k.x)>200)k.x*=-.99;if(Math.abs(k.z)>200)k.z*=-.99}k.g.position.set(k.x,0,k.z);k.g.rotation.y=k.a}
+ for(const q of peds){q.t-=dt;if(q.t<=0){q.a=R()*6.28;q.t=2+R()*3}const nx=q.x+Math.sin(q.a)*1.5*dt,nz=q.z+Math.cos(q.a)*1.5*dt;if(hit(nx,nz,.6)||Math.abs(nx)>195||Math.abs(nz)>195)q.a+=3.14;else{q.x=nx;q.z=nz}
+  if(p.car&&Math.abs(p.car.v)>6&&Math.hypot(q.x-p.x,q.z-p.z)<2.6){q.hp=0;crime(2)}q.g.position.set(q.x,0,q.z);q.g.rotation.y=q.a}
+ const want=[[0,0,0],[3,0,0],[2,2,0],[2,4,0],[2,6,0],[2,8,2]][stars];
+ ['f','c','h'].forEach((t,i)=>{const L=cops.filter(o=>o.t===t);if(L.length<want[i]&&R()<dt*2)spawnCop(t);if(L.length>want[i])L[0].hp=0});
+ let near=1e9;
+ for(const o of cops){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),ta=Math.atan2(dx,dz);o.cd-=dt;near=Math.min(near,d);
+  if(o.t==='f'){if(d>7){const nx=o.x+Math.sin(ta)*5.5*dt,nz=o.z+Math.cos(ta)*5.5*dt;if(!hit(nx,nz,.5)){o.x=nx;o.z=nz}}o.a=ta;if(d<22&&o.cd<=0){o.cd=1.2;if(R()<.6)dmgP(6)}}
+  else if(o.t==='c'){o.a+=wr(ta-o.a)*Math.min(1,dt*2.5);const v=d>8?17:0,nx=o.x+Math.sin(o.a)*v*dt,nz=o.z+Math.cos(o.a)*v*dt;if(hit(nx,nz,2))o.a+=1.2;else{o.x=nx;o.z=nz}
+   if(o.cd<=0&&(d<4||d<22)){o.cd=d<4?.8:1.4;dmgP(d<4?8:4)}}
+  else{o.a=ta;if(d>14){o.x+=Math.sin(ta)*14*dt;o.z+=Math.cos(ta)*14*dt}o.g.rotor.rotation.y+=dt*30;if(d<45&&o.cd<=0){o.cd=.6;dmgP(5)}}
+  o.g.position.set(o.x,o.t==='h'?22:0,o.z);o.g.rotation.y=o.a}
+ for(const A of[peds,cops])for(let i=A.length-1;i>=0;i--)if(A[i].hp<=0){sc.remove(A[i].g);A.splice(i,1);if(A===peds)spawnPed()}
+ if(stars){ev=near>50?ev+dt:0;if(ev>10){stars--;ev=0;msg('Te perdieron de vista')}}
+ const nb=Math.hypot(p.x-BANK[0],p.z-BANK[1])<9;
+ if(keys.KeyE&&nb&&robCD<=0){robT+=dt;msg('Robando banco… '+Math.min(100,robT*25|0)+'%');if(robT>4){robT=0;robCD=60;money+=5000;crime(3);if(mi==1)mi=2;msg('¡Banco robado! +$5000')}}else robT=0;
+ if(mi==0&&p.car&&Math.hypot(p.x-MT[0],p.z-MT[1])<7){mi=1;money+=500;msg('Coche entregado +$500')}
+ if(mi==2&&!stars){mi=3;money+=1000;msg('Escapaste +$1000')}
+ $('hud').textContent=`${c.n}   ❤ ${Math.max(0,c.hp|0)}   $${money}\n${W[wi].n}   ${'★'.repeat(stars)}${'☆'.repeat(5-stars)}\nMisión: ${MS[mi]}\nJugadores: ${Object.keys(rem).length+1}`;
+ if(ws&&ws.readyState===1&&(sendT-=dt)<=0){sendT=.1;ws.send(JSON.stringify({x:p.x,z:p.z,a:p.a,c:ci}))}}
+let ws=null;
+function net(){const q=new URLSearchParams(location.search).get('server'),u=q||(location.protocol==='file:'||location.hostname.endsWith('github.io')?null:(location.protocol==='https:'?'wss://':'ws://')+location.host);
+ if(!u)return;try{ws=new WebSocket(u)}catch{return}
+ ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.me){myId=d.me;return}const seen={};
+  for(const o of d){if(o.id===myId)continue;seen[o.id]=1;if(!rem[o.id])rem[o.id]=person(chars[o.c].col);rem[o.id].position.set(o.x,0,o.z);rem[o.id].rotation.y=o.a}
+  for(const id in rem)if(!seen[id]){sc.remove(rem[id]);delete rem[id]}}}
+function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!pm)return;if(ready)upd(dt);ren.render(sc,cam)}
+setTimeout(()=>{build();net();tick(0)},300);
+setTimeout(()=>{window.go=1;$('go').style.opacity=1},3300);
+</script></body></html>
